@@ -54,7 +54,8 @@ import {
   Cloud,
   CloudOff,
   Wifi,
-  WifiOff
+  WifiOff,
+  Sliders
 } from 'lucide-react';
 
 export default function SaasAdminCockpit({ onLogout }) {
@@ -118,6 +119,7 @@ export default function SaasAdminCockpit({ onLogout }) {
   const [isExecutingRestore, setIsExecutingRestore] = useState(false);
   const [restoreExecutionResult, setRestoreExecutionResult] = useState(null);
   const [copiedToken, setCopiedToken] = useState(false);
+  const [selectedStoreForActions, setSelectedStoreForActions] = useState(null);
 
   const getDynamicTodayToken = () => {
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -902,9 +904,15 @@ Need support? Reply to this email or contact Plannest Support.`;
 
   const filteredStores = activeStores.filter((st) => {
     const matchesType = storeFilter === 'all' || (st.apptype || 'windows') === storeFilter;
+    const q = (searchQuery || '').toLowerCase().trim();
+    if (!q) return matchesType;
     const matchesSearch =
-      (st.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (st.id || '').toLowerCase().includes(searchQuery.toLowerCase());
+      (st.name || '').toLowerCase().includes(q) ||
+      (st.id || '').toLowerCase().includes(q) ||
+      (st.phone || '').toLowerCase().includes(q) ||
+      (st.address_line1 || '').toLowerCase().includes(q) ||
+      (st.city || '').toLowerCase().includes(q) ||
+      (st.bill_prefix || '').toLowerCase().includes(q);
     return matchesType && matchesSearch;
   });
 
@@ -1250,10 +1258,10 @@ Need support? Reply to this email or contact Plannest Support.`;
                 </div>
               </div>
 
-              <div className="relative w-full sm:w-72">
+              <div className="relative w-full sm:w-80">
                 <input
                   type="text"
-                  placeholder="Search store name or ID..."
+                  placeholder="Search store name, ID, phone, or address..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-600"
@@ -1262,159 +1270,134 @@ Need support? Reply to this email or contact Plannest Support.`;
               </div>
             </div>
 
-            {/* Stores Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredStores.map((st) => {
-                const apptype = st.apptype || 'windows';
-                const isEsp = apptype === 'esp';
-                const targetBaseUrl = isEsp ? 'https://poslite.plannestapp.com' : 'https://pospro.plannestapp.com';
-                const storePass = st.bill_config?.portal_password || st.bill_config?.pin || '1234';
-                const portalUrl = `${targetBaseUrl}#store=${encodeURIComponent(st.id)}&pin=${encodeURIComponent(storePass)}`;
+            {/* Stores Table View */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                      <th className="py-3.5 px-4">Store Name &amp; ID</th>
+                      <th className="py-3.5 px-4">Status &amp; Hardware</th>
+                      <th className="py-3.5 px-4">Phone</th>
+                      <th className="py-3.5 px-4">Address / City</th>
+                      <th className="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {filteredStores.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-12 text-center text-slate-400">
+                          No active stores match the selected filter or search query.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredStores.map((st) => {
+                        const apptype = st.apptype || 'windows';
+                        const isEsp = apptype === 'esp';
+                        const isLocalOnly = Boolean(
+                          st.bill_config?.cloud_sync_disabled === true || st.bill_config?.sync_mode === 'local_only'
+                        );
 
-                return (
-                  <div
-                    key={st.id}
-                    className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition p-5 flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="font-mono text-xs font-extrabold px-2.5 py-1 bg-slate-100 text-slate-800 rounded-lg">
-                          {st.id}
-                        </span>
+                        return (
+                          <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
+                            {/* Store Name & ID */}
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-start gap-2.5">
+                                <span className="font-mono text-[11px] font-extrabold px-2 py-0.5 bg-slate-100 text-slate-800 rounded border border-slate-200 whitespace-nowrap mt-0.5">
+                                  {st.id}
+                                </span>
+                                <div>
+                                  <div className="font-bold text-slate-900 text-sm">{st.name}</div>
+                                  <div className="text-[11px] text-slate-500 italic flex items-center gap-2">
+                                    <span>{st.tagline || 'Retail Outlet'}</span>
+                                    {st.bill_prefix && (
+                                      <span className="font-mono text-[10px] text-slate-400 not-italic">
+                                        Prefix: {st.bill_prefix}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
 
-                        <div className="flex items-center gap-1.5">
-                          {isEsp ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1">
-                              <Cpu className="w-3 h-3" />
-                              ESP CrowPanel
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
-                              <Laptop className="w-3 h-3" />
-                              Windows Terminal
-                            </span>
-                          )}
+                            {/* Status & Hardware */}
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {isEsp ? (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
+                                    <Cpu className="w-3 h-3" />
+                                    ESP CrowPanel
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200 inline-flex items-center gap-1">
+                                    <Laptop className="w-3 h-3" />
+                                    Windows Terminal
+                                  </span>
+                                )}
 
-                          {Boolean(st.bill_config?.cloud_sync_disabled === true || st.bill_config?.sync_mode === 'local_only') ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1" title="Store operating locally without cloud synchronization">
-                              <WifiOff className="w-3 h-3 text-amber-600" />
-                              Local Only
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1" title="Store actively synchronizing with Supabase Cloud">
-                              <Cloud className="w-3 h-3 text-emerald-500" />
-                              Cloud Synced
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                                {isLocalOnly ? (
+                                  <span
+                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 inline-flex items-center gap-1"
+                                    title="Store operating locally without cloud synchronization"
+                                  >
+                                    <WifiOff className="w-3 h-3 text-amber-600" />
+                                    Local Only
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1"
+                                    title="Store actively synchronizing with Supabase Cloud"
+                                  >
+                                    <Cloud className="w-3 h-3 text-emerald-500" />
+                                    Cloud Synced
+                                  </span>
+                                )}
+                              </div>
+                            </td>
 
-                      <h3 className="font-black text-slate-900 text-base leading-snug">{st.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5 italic">{st.tagline || 'Retail Outlet'}</p>
+                            {/* Phone */}
+                            <td className="py-3.5 px-4 text-slate-700 font-medium whitespace-nowrap">
+                              {st.phone ? (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Phone className="w-3.5 h-3.5 text-slate-400" />
+                                  {st.phone}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">N/A</span>
+                              )}
+                            </td>
 
-                      <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                        <div className="flex justify-between">
-                          <span className="text-slate-400">Phone:</span>
-                          <span className="font-medium">{st.phone || 'N/A'}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400">City / Address:</span>
-                          <span className="font-medium truncate max-w-[180px]">{st.address_line1 || 'N/A'}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400">Bill Prefix:</span>
-                          <span className="font-mono font-bold text-slate-800">{st.bill_prefix}</span>
-                        </div>
-                      </div>
-                    </div>
+                            {/* Address / City */}
+                            <td className="py-3.5 px-4 text-slate-600">
+                              <div className="max-w-xs truncate" title={st.address_line1 || st.city || 'N/A'}>
+                                {st.address_line1 ? (
+                                  <span>{st.address_line1}</span>
+                                ) : st.city ? (
+                                  <span>{st.city}</span>
+                                ) : (
+                                  <span className="text-slate-400">N/A</span>
+                                )}
+                              </div>
+                            </td>
 
-                    <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
-                      <a
-                        href={portalUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                          isEsp
-                            ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200'
-                            : 'bg-blue-50 hover:bg-blue-100 text-[#00478c] border border-blue-200'
-                        }`}
-                      >
-                        <span>Open Store Manager ({isEsp ? 'poslite' : 'pospro'})</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-
-                      <button
-                        type="button"
-                        onClick={() => openEmergencyRestoreModal(st)}
-                        className="w-full py-2 px-3 bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
-                        title="Authorized SuperAdmin Disaster Recovery & Database Restoration"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 text-purple-600" />
-                        <span>Emergency Restore</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleClearStoreRecords(st)}
-                        disabled={loading}
-                        className="w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
-                        title="Clear all catalog products, inventory batches, ledger, and sales records for this store to start completely fresh. Keeps the store outlet profile."
-                      >
-                        <Eraser className="w-3.5 h-3.5 text-rose-600" />
-                        <span>Clear Data &amp; Start Fresh (Keep Profile)</span>
-                      </button>
-
-                      {Boolean(st.bill_config?.cloud_sync_disabled === true || st.bill_config?.sync_mode === 'local_only') ? (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleCloudSync(st)}
-                          disabled={loading}
-                          className="w-full py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
-                          title="Store is currently running in LOCAL-ONLY mode (Cloud Disconnected). Click to reconnect to Cloud Data."
-                        >
-                          <Wifi className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Local-Only Active (Click to Reconnect Cloud)</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleCloudSync(st)}
-                          disabled={loading}
-                          className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
-                          title="Disconnect this store from cloud sync and run 100% locally with local SQLite database"
-                        >
-                          <CloudOff className="w-3.5 h-3.5 text-slate-600" />
-                          <span>Disconnect from Cloud (Work Only Local)</span>
-                        </button>
-                      )}
-
-                      <div className="flex items-center gap-2 pt-0.5">
-                        <button
-                          type="button"
-                          onClick={() => handleDeactivateStore(st)}
-                          disabled={loading}
-                          className="flex-1 py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
-                          title="Deactivate store, revoke license, and move back to Pending so you can issue a fresh license"
-                        >
-                          <PowerOff className="w-3.5 h-3.5 text-amber-600" />
-                          <span>Deactivate &amp; Reset</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteStore(st)}
-                          disabled={loading}
-                          className="py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
-                          title="Permanently delete store from database"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                          <span>Delete</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                            {/* Actions Button */}
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedStoreForActions(st)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg font-bold text-xs shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+                              >
+                                <Sliders className="w-3.5 h-3.5" />
+                                <span>Actions</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
@@ -2747,6 +2730,272 @@ Need support? Reply to this email or contact Plannest Support.`;
               >
                 <Check className="w-4 h-4" />
                 <span>Confirm &amp; Authorize</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STORE ACTIONS MODAL */}
+      {selectedStoreForActions && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-purple-100 border border-purple-200 text-purple-700 flex items-center justify-center shrink-0">
+                  <Store className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-black px-2 py-0.5 bg-slate-100 text-slate-800 rounded">
+                      {selectedStoreForActions.id}
+                    </span>
+                    <h3 className="font-black text-slate-900 text-base leading-snug">
+                      {selectedStoreForActions.name}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    {(selectedStoreForActions.apptype || 'windows') === 'esp' ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
+                        <Cpu className="w-3 h-3" />
+                        ESP CrowPanel
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200 inline-flex items-center gap-1">
+                        <Laptop className="w-3 h-3" />
+                        Windows Terminal
+                      </span>
+                    )}
+
+                    {Boolean(
+                      selectedStoreForActions.bill_config?.cloud_sync_disabled === true ||
+                        selectedStoreForActions.bill_config?.sync_mode === 'local_only'
+                    ) ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 inline-flex items-center gap-1">
+                        <WifiOff className="w-3 h-3 text-amber-600" />
+                        Local Only
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                        <Cloud className="w-3 h-3 text-emerald-500" />
+                        Cloud Synced
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStoreForActions(null)}
+                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Store Quick Info */}
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <span className="text-slate-400 block text-[11px]">Phone:</span>
+                <span className="font-semibold text-slate-800">{selectedStoreForActions.phone || 'N/A'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[11px]">Bill Prefix:</span>
+                <span className="font-mono font-bold text-slate-800">{selectedStoreForActions.bill_prefix || 'INV-'}</span>
+              </div>
+              <div className="col-span-2">
+                <span className="text-slate-400 block text-[11px]">Address:</span>
+                <span className="text-slate-700 font-medium">
+                  {selectedStoreForActions.address_line1 || selectedStoreForActions.city || 'N/A'}
+                </span>
+              </div>
+            </div>
+
+            {/* Actions List */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                Store Operations &amp; Maintenance
+              </div>
+
+              {/* 1. Open Store Manager */}
+              {(() => {
+                const isEsp = (selectedStoreForActions.apptype || 'windows') === 'esp';
+                const targetBaseUrl = isEsp ? 'https://poslite.plannestapp.com' : 'https://pospro.plannestapp.com';
+                const storePass =
+                  selectedStoreForActions.bill_config?.portal_password ||
+                  selectedStoreForActions.bill_config?.pin ||
+                  '1234';
+                const portalUrl = `${targetBaseUrl}#store=${encodeURIComponent(
+                  selectedStoreForActions.id
+                )}&pin=${encodeURIComponent(storePass)}`;
+                return (
+                  <a
+                    href={portalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`w-full p-3 rounded-xl text-xs font-bold flex items-center justify-between border transition cursor-pointer ${
+                      isEsp
+                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                        : 'bg-blue-50 hover:bg-blue-100 text-[#00478c] border-blue-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <ExternalLink className="w-4 h-4 shrink-0" />
+                      <div className="text-left">
+                        <div>Open Store Manager ({isEsp ? 'poslite' : 'pospro'})</div>
+                        <div className="text-[10px] opacity-75 font-normal">
+                          Launch store billing and management dashboard
+                        </div>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </a>
+                );
+              })()}
+
+              {/* 2. Emergency Restore */}
+              <button
+                type="button"
+                onClick={() => {
+                  const st = selectedStoreForActions;
+                  setSelectedStoreForActions(null);
+                  openEmergencyRestoreModal(st);
+                }}
+                className="w-full p-3 bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer text-left"
+              >
+                <div className="flex items-center gap-2.5">
+                  <RotateCcw className="w-4 h-4 text-purple-600 shrink-0" />
+                  <div>
+                    <div>Emergency Restore</div>
+                    <div className="text-[10px] text-purple-700/80 font-normal">
+                      Authorized SuperAdmin Disaster Recovery &amp; Database Restoration
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-purple-400 shrink-0" />
+              </button>
+
+              {/* 3. Clear Data & Start Fresh */}
+              <button
+                type="button"
+                onClick={() => {
+                  const st = selectedStoreForActions;
+                  setSelectedStoreForActions(null);
+                  handleClearStoreRecords(st);
+                }}
+                disabled={loading}
+                className="w-full p-3 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer text-left"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Eraser className="w-4 h-4 text-rose-600 shrink-0" />
+                  <div>
+                    <div>Clear Data &amp; Start Fresh (Keep Profile)</div>
+                    <div className="text-[10px] text-rose-600/80 font-normal">
+                      Wipe catalog, stock, ledger, and sales records to start fresh
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-rose-400 shrink-0" />
+              </button>
+
+              {/* 4. Disconnect from Cloud / Reconnect Cloud */}
+              {Boolean(
+                selectedStoreForActions.bill_config?.cloud_sync_disabled === true ||
+                  selectedStoreForActions.bill_config?.sync_mode === 'local_only'
+              ) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const st = selectedStoreForActions;
+                    setSelectedStoreForActions(null);
+                    handleToggleCloudSync(st);
+                  }}
+                  disabled={loading}
+                  className="w-full p-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Wifi className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div>
+                      <div>Local-Only Active (Click to Reconnect Cloud)</div>
+                      <div className="text-[10px] text-emerald-700/80 font-normal">
+                        Store is running locally; click to reconnect with cloud sync
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-emerald-400 shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const st = selectedStoreForActions;
+                    setSelectedStoreForActions(null);
+                    handleToggleCloudSync(st);
+                  }}
+                  disabled={loading}
+                  className="w-full p-3 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <CloudOff className="w-4 h-4 text-slate-600 shrink-0" />
+                    <div>
+                      <div>Disconnect from Cloud (Work Only Local)</div>
+                      <div className="text-[10px] text-slate-500 font-normal">
+                        Switch store to 100% offline local SQLite mode
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              )}
+
+              {/* 5 & 6. Deactivate & Reset + Delete */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const st = selectedStoreForActions;
+                    setSelectedStoreForActions(null);
+                    handleDeactivateStore(st);
+                  }}
+                  disabled={loading}
+                  className="p-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold flex flex-col items-start gap-1 transition cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <PowerOff className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Deactivate &amp; Reset</span>
+                  </div>
+                  <span className="text-[10px] text-amber-700/80 font-normal">Revoke license &amp; move back to Pending</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const st = selectedStoreForActions;
+                    setSelectedStoreForActions(null);
+                    handleDeleteStore(st);
+                  }}
+                  disabled={loading}
+                  className="p-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex flex-col items-start gap-1 transition cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    <span>Delete Store</span>
+                  </div>
+                  <span className="text-[10px] text-rose-600/80 font-normal">Permanently remove from database</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedStoreForActions(null)}
+                className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Close
               </button>
             </div>
           </div>
