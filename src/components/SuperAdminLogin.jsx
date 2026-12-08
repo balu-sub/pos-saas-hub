@@ -15,6 +15,7 @@ import {
   Activity
 } from 'lucide-react';
 import { supabase } from '../supabase';
+import { verifySuperAdminCredentials } from '../utils/superAdminAuth';
 
 export default function SuperAdminLogin({ onLoginSuccess, onNavigateHome }) {
   const [adminId, setAdminId] = useState('');
@@ -43,17 +44,8 @@ export default function SuperAdminLogin({ onLoginSuccess, onNavigateHome }) {
     setLoading(true);
 
     try {
-      const lowerId = cleanId.toLowerCase();
-
-      // 1. Primary Hardware & Admin Master Credentials
-      const isMasterAdmin =
-        (lowerId === 'admin' ||
-          lowerId === 'superadmin' ||
-          lowerId === 'balu' ||
-          lowerId === 'balu-sub' ||
-          lowerId === 'master' ||
-          lowerId === 'pln-admin') &&
-        (cleanPin === '1234' || cleanPin === 'admin' || cleanPin === 'master1234');
+      // 1. Primary Hardware & Admin Master Credentials (checks custom Supabase hash or initial default)
+      const isMasterAdmin = await verifySuperAdminCredentials(cleanId, cleanPin);
 
       if (isMasterAdmin) {
         const session = {

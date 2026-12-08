@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
+import { verifySuperAdminCredentials } from '../utils/superAdminAuth';
 import {
   Lock,
   Store,
@@ -193,12 +194,8 @@ export default function AuthModal({ isOpen, initialMode, onClose, onLoginSuccess
     }
 
     // INTERNAL SUPER ADMIN DETECTION:
-    // If entered login ID is admin/superadmin/balu/master with PIN 1234, route to Super Admin Cockpit
-    const lowerId = rawId.toLowerCase();
-    if (
-      (lowerId === 'admin' || lowerId === 'superadmin' || lowerId === 'balu' || lowerId === 'balu-sub' || lowerId === 'master' || lowerId === 'pln-admin') &&
-      (pin === '1234' || pin === 'admin')
-    ) {
+    // If entered login ID is admin/superadmin/balu/master with valid SuperAdmin password, route to Super Admin Cockpit
+    if (await verifySuperAdminCredentials(rawId, pin)) {
       const session = {
         role: 'super_admin',
         username: 'Balu (Admin)',

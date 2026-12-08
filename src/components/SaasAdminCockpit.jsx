@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
+import { updateSuperAdminPassword } from '../utils/superAdminAuth';
 
 function getStorePrefix(storeId) {
   if (!storeId || typeof storeId !== 'string') return 'S001';
@@ -55,7 +56,11 @@ import {
   CloudOff,
   Wifi,
   WifiOff,
-  Sliders
+  Sliders,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Lock
 } from 'lucide-react';
 
 export default function SaasAdminCockpit({ onLogout }) {
@@ -120,6 +125,58 @@ export default function SaasAdminCockpit({ onLogout }) {
   const [restoreExecutionResult, setRestoreExecutionResult] = useState(null);
   const [copiedToken, setCopiedToken] = useState(false);
   const [selectedStoreForActions, setSelectedStoreForActions] = useState(null);
+
+  // Change SuperAdmin Password Modal State
+  const [isChangePwdOpen, setIsChangePwdOpen] = useState(false);
+  const [pwdForm, setPwdForm] = useState({ current: '', next: '', confirm: '' });
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+  const [pwdSuccess, setPwdSuccess] = useState('');
+
+  const handleOpenChangePwd = () => {
+    setPwdForm({ current: '', next: '', confirm: '' });
+    setPwdError('');
+    setPwdSuccess('');
+    setShowCurrentPwd(false);
+    setShowNewPwd(false);
+    setIsChangePwdOpen(true);
+  };
+
+  const handleSaveSuperAdminPassword = async (e) => {
+    e.preventDefault();
+    setPwdError('');
+    setPwdSuccess('');
+
+    if (!pwdForm.current.trim()) {
+      setPwdError('Please enter your current password.');
+      return;
+    }
+    if (pwdForm.next.trim().length < 4) {
+      setPwdError('New password must be at least 4 characters long.');
+      return;
+    }
+    if (pwdForm.next.trim() !== pwdForm.confirm.trim()) {
+      setPwdError('New password and confirmation do not match.');
+      return;
+    }
+
+    setPwdSaving(true);
+    try {
+      await updateSuperAdminPassword(pwdForm.current, pwdForm.next);
+      setPwdSuccess('SuperAdmin password updated successfully! Use your new password on your next sign-in.');
+      setPwdForm({ current: '', next: '', confirm: '' });
+      setTimeout(() => {
+        setIsChangePwdOpen(false);
+        setPwdSuccess('');
+      }, 1600);
+    } catch (err) {
+      setPwdError(err?.message || 'Failed to update SuperAdmin password.');
+    } finally {
+      setPwdSaving(false);
+    }
+  };
 
   const getDynamicTodayToken = () => {
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -789,12 +846,17 @@ Need support? Reply to this email or contact Plannest Support.`;
 
   // 1. Free Demo & Pricing Requests from landing page
   const inquiries = stores.filter(
-    (st) => st.apptype === 'pricing_inquiry' || st.bill_config?.source?.includes('landing')
+    (st) =>
+      st.apptype !== 'system_config' &&
+      st.id !== 'SYS-SUPERADMIN-AUTH' &&
+      (st.apptype === 'pricing_inquiry' || st.bill_config?.source?.includes('landing'))
   );
 
   // 2. Pending Store Registrations from buying customers who signed up
   const pendingRequests = stores.filter(
     (st) =>
+      st.apptype !== 'system_config' &&
+      st.id !== 'SYS-SUPERADMIN-AUTH' &&
       (!st.is_active || st.bill_config?.registration_status === 'pending_license') &&
       st.apptype !== 'pricing_inquiry' &&
       !st.bill_config?.source?.includes('landing')
@@ -803,6 +865,8 @@ Need support? Reply to this email or contact Plannest Support.`;
   // 3. Active Stores
   const activeStores = stores.filter(
     (st) =>
+      st.apptype !== 'system_config' &&
+      st.id !== 'SYS-SUPERADMIN-AUTH' &&
       st.is_active &&
       st.bill_config?.registration_status !== 'pending_license' &&
       st.apptype !== 'pricing_inquiry' &&
@@ -956,15 +1020,25 @@ Need support? Reply to this email or contact Plannest Support.`;
               </div>
             </div>
 
-            {/* Profile & Logout */}
-            <div className="flex items-center gap-3">
+            {/* Profile, Password & Logout */}
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <button
                 onClick={fetchData}
                 disabled={loading}
-                className="p-2 text-slate-600 hover:text-purple-700 hover:bg-slate-100 rounded-lg transition"
+                className="p-2 text-slate-600 hover:text-purple-700 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                 title="Sync from Supabase"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-purple-700' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenChangePwd}
+                className="px-2.5 py-1.5 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+                title="Change SuperAdmin Password"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Change Password</span>
               </button>
 
               <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-slate-200">
@@ -979,7 +1053,7 @@ Need support? Reply to this email or contact Plannest Support.`;
 
               <button
                 onClick={onLogout}
-                className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                 title="Sign Out"
               >
                 <LogOut className="w-4 h-4" />
@@ -3070,6 +3144,138 @@ Need support? Reply to this email or contact Plannest Support.`;
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* CHANGE SUPERADMIN PASSWORD MODAL */}
+      {isChangePwdOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-purple-100 border border-purple-200 text-purple-700 flex items-center justify-center shrink-0">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base leading-snug">
+                    Change SuperAdmin Password
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Update master login password for pos.plannestapp.com/admin
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsChangePwdOpen(false)}
+                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {pwdError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                <span>{pwdError}</span>
+              </div>
+            )}
+
+            {pwdSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2 font-semibold">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                <span>{pwdSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveSuperAdminPassword} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Current Password / PIN
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type={showCurrentPwd ? 'text' : 'password'}
+                    required
+                    value={pwdForm.current}
+                    onChange={(e) => setPwdForm({ ...pwdForm, current: e.target.value })}
+                    placeholder="Enter current password"
+                    className="w-full pl-9 pr-10 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPwd((v) => !v)}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showCurrentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  New Password / PIN
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type={showNewPwd ? 'text' : 'password'}
+                    required
+                    minLength={4}
+                    value={pwdForm.next}
+                    onChange={(e) => setPwdForm({ ...pwdForm, next: e.target.value })}
+                    placeholder="Minimum 4 characters"
+                    className="w-full pl-9 pr-10 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPwd((v) => !v)}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Confirm New Password / PIN
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type={showNewPwd ? 'text' : 'password'}
+                    required
+                    minLength={4}
+                    value={pwdForm.confirm}
+                    onChange={(e) => setPwdForm({ ...pwdForm, confirm: e.target.value })}
+                    placeholder="Re-enter new password"
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsChangePwdOpen(false)}
+                  className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwdSaving}
+                  className="px-5 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{pwdSaving ? 'Saving...' : 'Update Password'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
