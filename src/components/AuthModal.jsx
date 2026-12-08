@@ -683,7 +683,7 @@ export default function AuthModal({ isOpen, initialMode, onClose, onLoginSuccess
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold uppercase text-slate-600 mb-1">Owner Name</label>
                     <div className="relative">
@@ -714,7 +714,7 @@ export default function AuthModal({ isOpen, initialMode, onClose, onLoginSuccess
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold uppercase text-slate-600 mb-1">Phone Number</label>
                     <div className="relative">
@@ -756,7 +756,7 @@ export default function AuthModal({ isOpen, initialMode, onClose, onLoginSuccess
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold uppercase text-slate-600 mb-1">Primary Terminal Tier</label>
                     <select

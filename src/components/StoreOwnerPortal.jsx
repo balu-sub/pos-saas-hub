@@ -154,30 +154,31 @@ export default function StoreOwnerPortal({ session, onLogout }) {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-900">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src="/Logo.png" alt="Plannest POS" className="h-12 w-auto object-contain" />
-            <div className="border-l border-slate-200 pl-3">
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-slate-900 text-sm">{store.name || 'Store Portal'}</span>
-                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <img src="/Logo.png" alt="Plannest POS" className="h-9 sm:h-12 w-auto object-contain shrink-0" />
+            <div className="border-l border-slate-200 pl-2 sm:pl-3 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="font-extrabold text-slate-900 text-xs sm:text-sm truncate">{store.name || 'Store Portal'}</span>
+                <span className="hidden sm:inline-flex font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
                   {storeId}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[10px] sm:text-[11px] text-slate-500 block truncate">
                 {isWindows ? 'Windows POS Pro Store' : isAndroid ? 'Android Tablet POS Store' : 'CrowPanel ESP Hardware Store'}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <a
               href={portalDomain}
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2 bg-[#00478c] hover:bg-[#003870] text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
+              className="px-3 sm:px-4 py-2 bg-[#00478c] hover:bg-[#003870] text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
             >
-              <span>Open Store Manager ({isEsp ? 'poslite' : 'pospro'})</span>
+              <span className="hidden sm:inline">Open Store Manager ({isEsp ? 'poslite' : 'pospro'})</span>
+              <span className="sm:hidden">Manager</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
 

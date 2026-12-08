@@ -116,12 +116,12 @@ export default function LandingPage({ onOpenAuth }) {
     <div className="min-h-screen bg-[#FDFDFE] text-[#0F172A] flex flex-col font-sans selection:bg-[#00478c] selection:text-white">
       {/* 1. Sticky Floating Header */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-3 cursor-pointer">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 cursor-pointer min-w-0">
             <img
               src="/Logo.png"
               alt="Plannest POS"
-              className="h-14 md:h-16 w-auto max-w-[260px] object-contain"
+              className="h-11 sm:h-14 md:h-16 w-auto max-w-[175px] sm:max-w-[260px] object-contain"
               loading="eager"
             />
           </div>
@@ -133,16 +133,23 @@ export default function LandingPage({ onOpenAuth }) {
             <a href="#contact-pricing" className="hover:text-[#00478c] transition">Pricing &amp; Quote</a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => onOpenAuth('signup')}
-              className="px-4 py-2 text-xs font-bold bg-[#00478c] hover:bg-[#003870] text-white rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 sm:px-4 py-2 text-xs font-bold bg-[#00478c] hover:bg-[#003870] text-white rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
             >
               <span>Sign Up</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
+        {/* Mobile Quick Jump Nav */}
+        <nav className="md:hidden flex items-center gap-4 px-4 py-2 border-t border-slate-100 text-[11px] font-semibold text-slate-600 overflow-x-auto whitespace-nowrap">
+          <a href="#platform" className="hover:text-[#00478c] transition">Platform</a>
+          <a href="#workflow" className="hover:text-[#00478c] transition">Workflow</a>
+          <a href="#peripherals" className="hover:text-[#00478c] transition">Peripherals</a>
+          <a href="#contact-pricing" className="hover:text-[#00478c] transition">Pricing &amp; Quote</a>
+        </nav>
       </header>
 
       {/* 2. Hero Section */}
@@ -300,7 +307,7 @@ export default function LandingPage({ onOpenAuth }) {
                   </div>
 
                   {/* Submitted Details Table */}
-                  <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                  <div className="border border-slate-200 rounded-2xl overflow-x-auto shadow-xs">
                     <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-xs text-slate-800 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Building className="w-3.5 h-3.5 text-[#00478c]" />
