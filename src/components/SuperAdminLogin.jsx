@@ -191,7 +191,6 @@ export default function SuperAdminLogin({ onLoginSuccess, onNavigateHome }) {
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
                   Master Security PIN / Password
                 </label>
-                <span className="text-[10px] text-blue-400 font-mono">Master: 1234</span>
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
