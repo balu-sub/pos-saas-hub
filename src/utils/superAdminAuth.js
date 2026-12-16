@@ -1,6 +1,5 @@
 import { supabase } from '../supabase';
 
-const CONFIG_STORE_ID = 'SYS-SUPERADMIN-AUTH';
 const LOCAL_HASH_KEY = 'plannest_sa_pwd_hash';
 const HASH_SALT = 'PLANNEST_SA_AUTH_V1_2026_';
 
@@ -21,7 +20,6 @@ export async function hashSuperAdminPassword(password) {
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  // Fallback deterministic encoding if SubtleCrypto is unavailable
   let h = 0;
   for (let i = 0; i < text.length; i++) {
     h = (h * 31 + text.charCodeAt(i)) >>> 0;
@@ -29,46 +27,36 @@ export async function hashSuperAdminPassword(password) {
   return `fallback_${h.toString(16)}_${text.length}`;
 }
 
-export async function getStoredSuperAdminHash() {
-  try {
-    const { data, error } = await supabase
-      .from('stores')
-      .select('bill_config')
-      .eq('id', CONFIG_STORE_ID)
-      .maybeSingle();
+export async function verifySuperAdminCredentials(identifier, password) {
+  const cleanId = String(identifier || '').trim();
+  const cleanPwd = String(password || '').trim();
+  if (!isSuperAdminIdentifier(cleanId) || !cleanPwd) return false;
 
-    if (!error && data?.bill_config?.superadmin_password_hash) {
-      const remoteHash = String(data.bill_config.superadmin_password_hash);
-      try {
-        localStorage.setItem(LOCAL_HASH_KEY, remoteHash);
-      } catch {}
-      return remoteHash;
+  const enteredHash = await hashSuperAdminPassword(cleanPwd);
+
+  try {
+    const { data, error } = await supabase.rpc('verify_superadmin_login', {
+      p_identifier: cleanId,
+      p_password_hash: enteredHash,
+      p_raw_password: cleanPwd,
+    });
+    if (!error && typeof data === 'boolean') {
+      if (data) {
+        try {
+          localStorage.setItem(LOCAL_HASH_KEY, enteredHash);
+        } catch {}
+      }
+      return data;
     }
   } catch {}
 
+  // Offline fallback using local cached hash if Supabase RPC is unreachable
   try {
-    return localStorage.getItem(LOCAL_HASH_KEY) || null;
-  } catch {
-    return null;
-  }
-}
-
-export async function verifySuperAdminPassword(password) {
-  const cleanPwd = String(password || '').trim();
-  if (!cleanPwd) return false;
-
-  const storedHash = await getStoredSuperAdminHash();
-  if (storedHash) {
-    const enteredHash = await hashSuperAdminPassword(cleanPwd);
-    return enteredHash === storedHash;
-  }
+    const localHash = localStorage.getItem(LOCAL_HASH_KEY);
+    if (localHash) return enteredHash === localHash;
+  } catch {}
 
   return DEFAULT_PASSWORDS.includes(cleanPwd);
-}
-
-export async function verifySuperAdminCredentials(identifier, password) {
-  if (!isSuperAdminIdentifier(identifier)) return false;
-  return await verifySuperAdminPassword(password);
 }
 
 export async function updateSuperAdminPassword(currentPassword, newPassword) {
@@ -82,43 +70,18 @@ export async function updateSuperAdminPassword(currentPassword, newPassword) {
     throw new Error('New password must be at least 4 characters long.');
   }
 
-  const isValidCurrent = await verifySuperAdminPassword(cleanCurrent);
-  if (!isValidCurrent) {
-    throw new Error('Current password is incorrect.');
-  }
-
+  const currentHash = await hashSuperAdminPassword(cleanCurrent);
   const newHash = await hashSuperAdminPassword(cleanNew);
-  const nowIso = new Date().toISOString();
 
-  const { data: existing } = await supabase
-    .from('stores')
-    .select('id')
-    .eq('id', CONFIG_STORE_ID)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc('update_superadmin_password_rpc', {
+    p_current_hash: currentHash,
+    p_current_raw: cleanCurrent,
+    p_new_hash: newHash,
+  });
 
-  const payload = {
-    name: 'System SuperAdmin Auth',
-    apptype: 'system_config',
-    bill_prefix: 'SYS',
-    starting_bill_no: 1,
-    is_active: false,
-    bill_config: {
-      superadmin_password_hash: newHash,
-      updated_at: nowIso,
-    },
-  };
-
-  if (existing?.id) {
-    const { error } = await supabase
-      .from('stores')
-      .update(payload)
-      .eq('id', CONFIG_STORE_ID);
-    if (error) throw error;
-  } else {
-    const { error } = await supabase
-      .from('stores')
-      .insert([{ id: CONFIG_STORE_ID, ...payload }]);
-    if (error) throw error;
+  if (error) throw error;
+  if (!data?.ok) {
+    throw new Error(data?.error || 'Failed to update SuperAdmin password.');
   }
 
   try {
