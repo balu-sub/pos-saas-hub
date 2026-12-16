@@ -53,13 +53,9 @@ export default function StoreOwnerPortal({ session, onLogout }) {
   const fetchLicense = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('saas_licenses')
-        .select('*')
-        .eq('user_id', storeId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const { data, error } = await supabase.rpc('get_store_license_rpc', {
+        p_store_id: storeId,
+      });
 
       const todayStr = new Date().toISOString().split('T')[0];
       const hasValidLicense =
@@ -134,10 +130,9 @@ export default function StoreOwnerPortal({ session, onLogout }) {
     }
     setLoading(true);
     try {
-      const { error } = await supabase
-        .from('saas_licenses')
-        .update({ hardware_uuid: null })
-        .eq('id', license.id);
+      const { error } = await supabase.rpc('reset_store_hardware_lock_rpc', {
+        p_store_id: storeId,
+      });
 
       if (error) throw error;
       setResetSuccess(true);

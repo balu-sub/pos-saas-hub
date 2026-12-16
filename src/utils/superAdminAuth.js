@@ -6,6 +6,14 @@ const HASH_SALT = 'PLANNEST_SA_AUTH_V1_2026_';
 const VALID_ADMIN_IDS = ['admin', 'superadmin', 'balu', 'balu-sub', 'master', 'pln-admin'];
 const DEFAULT_PASSWORDS = ['1234', 'admin', 'master1234'];
 
+export function getCachedSuperAdminHash() {
+  try {
+    return localStorage.getItem(LOCAL_HASH_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 export function isSuperAdminIdentifier(identifier) {
   const lower = String(identifier || '').trim().toLowerCase();
   return VALID_ADMIN_IDS.includes(lower);

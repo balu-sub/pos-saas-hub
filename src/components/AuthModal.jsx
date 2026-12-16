@@ -297,16 +297,16 @@ export default function AuthModal({ isOpen, initialMode, onClose, onLoginSuccess
     );
 
     if (!hasActiveLicense) {
-      const { data: activeLic, error: licErr } = await supabase
-        .from('saas_licenses')
-        .select('id, status, expires_at')
-        .eq('user_id', storeData.id)
-        .eq('status', 'active')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const { data: activeLic, error: licErr } = await supabase.rpc('get_store_license_rpc', {
+        p_store_id: storeData.id,
+      });
 
-      if (!licErr && activeLic && (!activeLic.expires_at || String(activeLic.expires_at) >= todayStr)) {
+      if (
+        !licErr &&
+        activeLic &&
+        activeLic.status === 'active' &&
+        (!activeLic.expires_at || String(activeLic.expires_at) >= todayStr)
+      ) {
         hasActiveLicense = true;
       }
     }

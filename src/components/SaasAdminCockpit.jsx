@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
-import { updateSuperAdminPassword } from '../utils/superAdminAuth';
+import { updateSuperAdminPassword, getCachedSuperAdminHash } from '../utils/superAdminAuth';
 
 function getStorePrefix(storeId) {
   if (!storeId || typeof storeId !== 'string') return 'S001';
@@ -331,7 +331,11 @@ export default function SaasAdminCockpit({ onLogout }) {
         created_at: new Date().toISOString(),
       };
 
-      const { error: licErr } = await supabase.from('saas_licenses').insert([licRecord]);
+      const { error: licErr } = await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'insert',
+        p_payload: licRecord,
+      });
       if (licErr) throw licErr;
 
       // 2. Activate store in stores table with portal_password and pin
@@ -504,13 +508,11 @@ Need support? Reply to this email or contact Plannest Support.`;
     setLoading(true);
     try {
       // 1. Mark existing active licenses as revoked
-      const { error: licErr } = await supabase
-        .from('saas_licenses')
-        .update({
-          status: 'revoked',
-          hardware_uuid: null,
-        })
-        .eq('user_id', st.id);
+      const { error: licErr } = await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'revoke_store',
+        p_payload: { user_id: st.id },
+      });
 
       if (licErr) {
         console.warn('Notice when revoking license:', licErr);
@@ -557,7 +559,11 @@ Need support? Reply to this email or contact Plannest Support.`;
 
     setLoading(true);
     try {
-      await supabase.from('saas_licenses').delete().eq('user_id', st.id);
+      await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'delete_store',
+        p_payload: { user_id: st.id },
+      });
       const { error: storeErr } = await supabase.from('stores').delete().eq('id', st.id);
       if (storeErr) throw storeErr;
 
@@ -747,10 +753,11 @@ Need support? Reply to this email or contact Plannest Support.`;
 
     setLoading(true);
     try {
-      const { error } = await supabase
-        .from('saas_licenses')
-        .update({ hardware_uuid: null })
-        .eq('id', lic.id);
+      const { error } = await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'reset_hw',
+        p_payload: { id: lic.id },
+      });
 
       if (error) throw error;
       await fetchData();
@@ -767,10 +774,11 @@ Need support? Reply to this email or contact Plannest Support.`;
     if (!window.confirm(`Revoke license key ${lic.license_key}?`)) return;
     setLoading(true);
     try {
-      const { error } = await supabase
-        .from('saas_licenses')
-        .update({ status: 'revoked' })
-        .eq('id', lic.id);
+      const { error } = await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'revoke_id',
+        p_payload: { id: lic.id },
+      });
 
       if (error) throw error;
       await fetchData();
@@ -786,10 +794,11 @@ Need support? Reply to this email or contact Plannest Support.`;
     if (!window.confirm(`Permanently delete license ${lic.license_key}?`)) return;
     setLoading(true);
     try {
-      const { error } = await supabase
-        .from('saas_licenses')
-        .delete()
-        .eq('id', lic.id);
+      const { error } = await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'delete_id',
+        p_payload: { id: lic.id },
+      });
 
       if (error) throw error;
       await fetchData();
@@ -822,11 +831,12 @@ Need support? Reply to this email or contact Plannest Support.`;
         .order('last_ping', { ascending: false });
       if (telemData) setTelemetry(telemData);
 
-      const { data: licData } = await supabase
-        .from('saas_licenses')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (licData) setLicenses(licData);
+      const { data: licData } = await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'list',
+        p_payload: {},
+      });
+      if (Array.isArray(licData)) setLicenses(licData);
     } catch (err) {
       console.error('Error fetching SaaS hub data:', err);
     } finally {
@@ -934,8 +944,10 @@ Need support? Reply to this email or contact Plannest Support.`;
       const expDate = new Date();
       expDate.setMonth(expDate.getMonth() + Number(newLicense.months));
 
-      const { error } = await supabase.from('saas_licenses').insert([
-        {
+      const { error } = await supabase.rpc('admin_manage_licenses_rpc', {
+        p_admin_hash: getCachedSuperAdminHash(),
+        p_action: 'insert',
+        p_payload: {
           id: 'LIC-' + Date.now(),
           user_id: newLicense.store_id,
           license_key: randomKey,
@@ -946,7 +958,7 @@ Need support? Reply to this email or contact Plannest Support.`;
           expires_at: expDate.toISOString().split('T')[0],
           created_at: new Date().toISOString(),
         },
-      ]);
+      });
 
       if (error) throw error;
       setIsAddLicenseOpen(false);
